@@ -30,13 +30,22 @@ ROOT["components/encryption 加密学习组件"]
         D6["sigv4a 包<br/>SigV4a 门面（ECDSA 收尾 + 私钥缓存）"]
     end
 
+    subgraph VERIFY["sigv4-verify 子项目 —— 官方签发 + 自写验签（只要 v4）"]
+        E1["main.go<br/>演示：Header 签名 / 预签名 URL / 篡改拒绝"]
+        E2["signer.go<br/>薄封装：直接调用官方 aws-http-auth/sigv4"]
+        E3["verifier.go<br/>自写验签：重建规范请求 → 重算签名 → hmac.Equal"]
+        E4["verifier_test.go<br/>官方固定向量 + 9 种篡改拒绝测试"]
+    end
+
     XC[("golang.org/x/crypto/argon2<br/>官方扩展库")]
+    AWS[("github.com/aws/smithy-go/aws-http-auth v1.2.2<br/>官方库，仅用 sigv4")]
     LIB[("github.com/alexedwards/argon2id<br/>第三方库")]
 
     ROOT --- ARGON
     ROOT --- ALEX
     ROOT --- SIG4
     ROOT --- OFF
+    ROOT --- VERIFY
 
     A1 --> A2
     A3 --> A2
@@ -56,6 +65,11 @@ ROOT["components/encryption 加密学习组件"]
     D5 --> D2
     D6 --> D2
     D4 --> D3
+
+    E1 --> E2
+    E1 --> E3
+    E4 --> E3
+    E2 -.官方签发.-> AWS
 
 <!-- SigV4 / SigV4a 签名流程 ——两个子项目共用的六步核心 -->
 
