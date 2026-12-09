@@ -1,0 +1,629 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OSS 预签名上传测试</title>
+    <style>
+      :root {
+        --bg: #0d1117;
+        --card: #161b22;
+        --border: #30363d;
+        --text: #e6edf3;
+        --muted: #8b949e;
+        --accent: #2f81f7;
+        --green: #3fb950;
+        --red: #f85149;
+        --code-bg: #0d1117;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 24px;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+        line-height: 1.6;
+      }
+      .wrap {
+        max-width: 1000px;
+        margin: 0 auto;
+      }
+      h1 {
+        font-size: 24px;
+        margin: 0 0 4px;
+      }
+      .sub {
+        color: var(--muted);
+        font-size: 14px;
+        margin-bottom: 24px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 20px;
+        margin-bottom: 18px;
+      }
+      .card h2 {
+        font-size: 16px;
+        margin: 0 0 14px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .step {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: var(--accent);
+        color: #fff;
+        font-size: 12px;
+        font-weight: 700;
+      }
+      label {
+        display: block;
+        font-size: 13px;
+        color: var(--muted);
+        margin: 12px 0 5px;
+      }
+      input[type='text'],
+      input[type='number'],
+      input[type='file'] {
+        width: 100%;
+        padding: 9px 12px;
+        background: var(--code-bg);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        color: var(--text);
+        font-size: 14px;
+        font-family: inherit;
+      }
+      input[type='file'] {
+        padding: 8px;
+      }
+      .row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+      }
+      button {
+        margin-top: 16px;
+        padding: 10px 20px;
+        border: none;
+        border-radius: 6px;
+        background: var(--accent);
+        color: #fff;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: opacity 0.15s;
+      }
+      button:hover {
+        opacity: 0.85;
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      .result {
+        margin-top: 14px;
+        padding: 10px 14px;
+        border-radius: 6px;
+        font-size: 13px;
+        display: none;
+      }
+      .result.ok {
+        display: block;
+        background: rgba(63, 185, 80, 0.12);
+        color: var(--green);
+        border: 1px solid rgba(63, 185, 80, 0.35);
+      }
+      .result.err {
+        display: block;
+        background: rgba(248, 81, 73, 0.12);
+        color: var(--red);
+        border: 1px solid rgba(248, 81, 73, 0.35);
+      }
+      .param-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 12px;
+        font-size: 13px;
+      }
+      .param-table th,
+      .param-table td {
+        text-align: left;
+        padding: 8px 10px;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+        word-break: break-all;
+      }
+      .param-table th {
+        color: var(--muted);
+        font-weight: 600;
+        width: 210px;
+      }
+      .param-table td {
+        font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+        color: #a5d6ff;
+      }
+      .http-line {
+        background: var(--code-bg);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 12px 14px;
+        font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+        font-size: 12px;
+        color: #a5d6ff;
+        margin-top: 12px;
+        word-break: break-all;
+      }
+      .http-line .method {
+        color: #ff7b72;
+        font-weight: 700;
+      }
+      .tip {
+        background: rgba(47, 129, 247, 0.1);
+        border-left: 3px solid var(--accent);
+        padding: 10px 14px;
+        font-size: 13px;
+        color: var(--muted);
+        border-radius: 0 6px 6px 0;
+      }
+      .hidden {
+        display: none;
+      }
+      .kv {
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .kv b {
+        color: var(--text);
+      }
+      code {
+        background: var(--code-bg);
+        padding: 1px 5px;
+        border-radius: 4px;
+        font-size: 12px;
+      }
+      .progress {
+        height: 6px;
+        background: var(--border);
+        border-radius: 3px;
+        overflow: hidden;
+        margin-top: 12px;
+        display: none;
+      }
+      .progress > div {
+        height: 100%;
+        background: var(--green);
+        width: 0%;
+        transition: width 0.2s;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>OSS 预签名上传测试</h1>
+      <div class="sub">调用 <code>POST /api/v1/presign</code> 生成带 SigV4 签名的 URL，浏览器直接用 PUT 上传到 MinIO，并展示请求中的签名参数。</div>
+
+      <div class="card">
+        <h2><span class="step">1</span> 填写上传参数</h2>
+        <div class="row">
+          <div>
+            <label>后端服务地址</label>
+            <input type="text" id="baseUrl" value="http://localhost:8080" />
+          </div>
+          <div>
+            <label>目标存储桶（留空用默认）</label>
+            <input type="text" id="bucket" value="test" />
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label>对象名称</label>
+            <input type="text" id="objectName" placeholder="例如 demo/test.txt（留空用文件名）" />
+          </div>
+          <div>
+            <label>签名有效期（秒）</label>
+            <input type="number" id="expires" value="600" min="1" max="604800" />
+          </div>
+        </div>
+        <label style="display: flex; align-items: center; gap: 8px; color: var(--text); cursor: pointer">
+          <input type="checkbox" id="signContentType" checked style="width: auto" />
+          签入 content-type 请求头（使 X-Amz-SignedHeaders = content-type;host，与示例一致）
+        </label>
+        <label>选择文件</label>
+        <input type="file" id="fileInput" />
+        <button id="btnUpload">生成预签名 URL 并上传</button>
+        <div id="msg1" class="result"></div>
+        <div class="progress" id="progress"><div id="progressBar"></div></div>
+      </div>
+
+      <div class="card hidden" id="signCard">
+        <h2><span class="step">2</span> 请求中携带的签名参数（X-Amz-*）</h2>
+        <div class="tip">下面是浏览器实际发出的 <b>PUT</b> 请求 URL 中的查询参数，由服务端用 SigV4（AWS4-HMAC-SHA256）生成，客户端无需任何密钥。</div>
+
+        <div class="http-line" id="httpLine"></div>
+
+        <table class="param-table">
+          <thead>
+            <tr>
+              <th>参数</th>
+              <th>值</th>
+            </tr>
+          </thead>
+          <tbody id="paramBody"></tbody>
+        </table>
+      </div>
+
+      <div class="card hidden" id="resultCard">
+        <h2><span class="step">3</span> 上传结果</h2>
+        <div class="kv" id="resultBody"></div>
+      </div>
+
+      <div class="card hidden" id="verifyCard">
+        <h2><span class="step">4</span> 上传验证（GET /api/v1/verify）</h2>
+        <div class="tip" id="verifyTip">上传完成后自动向服务端查询对象元信息，确认文件确实已存入 MinIO。</div>
+        <table class="param-table" style="margin-top: 14px">
+          <thead>
+            <tr>
+              <th>验证项</th>
+              <th>结果</th>
+            </tr>
+          </thead>
+          <tbody id="verifyBody"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2><span class="step">5</span> 查看已上传的文件</h2>
+        <div class="row">
+          <div>
+            <label>前缀过滤（留空列出全部）</label>
+            <input type="text" id="listPrefix" placeholder="例如 demo/" />
+          </div>
+          <div style="display: flex; align-items: flex-end">
+            <button id="btnList" style="margin-top: 0; width: 100%">刷新文件列表</button>
+          </div>
+        </div>
+        <div id="fileList" class="kv" style="margin-top: 14px">点击“刷新文件列表”查看 MinIO 中已有的文件。</div>
+        <div id="detailCard" class="hidden" style="margin-top: 16px; border-top: 1px solid var(--border); padding-top: 14px">
+          <div class="kv" id="detailMeta"></div>
+          <div class="http-line" id="detailContent" style="max-height: 260px; overflow: auto; white-space: pre-wrap"></div>
+          <div id="detailLinks" style="margin-top: 10px"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>说明</h2>
+        <div class="kv">
+          <p>• <b>step 1</b>：页面先调用 <code>POST /api/v1/presign</code> 拿到预签名 URL。</p>
+          <p>
+            • <b>step 2</b>：展示 URL 中的
+            <code>X-Amz-Algorithm</code>、<code>X-Amz-Credential</code>、<code>X-Amz-Date</code>、<code>X-Amz-Expires</code>、<code>X-Amz-SignedHeaders</code>、<code
+              >X-Amz-Signature</code
+            >
+            六个参数——这些就是你要在请求中看到的信息。
+          </p>
+          <p>• <b>step 3</b>：浏览器用该 URL 直接 <code>PUT</code> 文件到 MinIO，服务端返回 ETag。打开浏览器开发者工具的 Network 面板，可以看到真实的 PUT 请求及其查询参数。</p>
+          <p>• <b>step 4</b>：上传后自动调用 <code>GET /api/v1/verify</code> 向服务端查询对象元信息，确认文件确实存入 MinIO（展示 exists / ETag / 大小 / 修改时间）。</p>
+          <p>• <b>step 5</b>：<code>GET /api/v1/files</code> 列出文件，点击文件名调用 <code>GET /api/v1/file</code> 查看内容预览，并可生成预签名链接打开/下载。</p>
+          <p>• 如果桶是私有的，直接用浏览器打开 <code>object_url</code> 会返回 403（正常现象），需要通过 SDK 或预签名 GET URL 访问。</p>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const $ = id => document.getElementById(id)
+      const FIELDS = [
+        ['X-Amz-Algorithm', '签名算法'],
+        ['X-Amz-Credential', '凭据（AKID/日期/区域/服务/aws4_request）'],
+        ['X-Amz-Date', '签名时间'],
+        ['X-Amz-Expires', '有效期（秒）'],
+        ['X-Amz-SignedHeaders', '参与签名的请求头'],
+        ['X-Amz-Signature', '签名值']
+      ]
+
+      function showResult(el, ok, text) {
+        el.className = 'result ' + (ok ? 'ok' : 'err')
+        el.textContent = text
+      }
+
+      $('btnUpload').addEventListener('click', async () => {
+        const btn = $('btnUpload')
+        const file = $('fileInput').files[0]
+        const msg = $('msg1')
+        msg.className = 'result'
+        $('signCard').classList.add('hidden')
+        $('resultCard').classList.add('hidden')
+        $('verifyCard').classList.add('hidden')
+
+        if (!file) {
+          showResult(msg, false, '请先选择文件')
+          return
+        }
+
+        const base = $('baseUrl').value.trim().replace(/\/$/, '')
+        const bucket = $('bucket').value.trim()
+        const object = $('objectName').value.trim() || file.name
+        const expires = parseInt($('expires').value, 10) || 600
+        const signContentType = $('signContentType').checked
+
+        btn.disabled = true
+        showResult(msg, true, '正在生成预签名 URL...')
+
+        try {
+          // ---- 第 1 步：请求预签名接口 ----
+          const presignResp = await fetch(base + '/api/v1/presign', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ bucket, object, expires, sign_content_type: signContentType })
+          })
+          const presignJson = await presignResp.json()
+          if (!presignJson.success) {
+            showResult(msg, false, '生成预签名 URL 失败：' + presignJson.message)
+            return
+          }
+          const data = presignJson.data
+          showResult(msg, true, '预签名 URL 已生成，正在上传文件...')
+
+          // ---- 第 2 步：展示签名参数 ----
+          const tbody = $('paramBody')
+          tbody.innerHTML = ''
+          FIELDS.forEach(([key, desc]) => {
+            const tr = document.createElement('tr')
+            const th = document.createElement('th')
+            const td = document.createElement('td')
+            const val = data.query_params[key]
+            th.textContent = key + '\n（' + desc + '）'
+            th.style.whiteSpace = 'pre-line'
+            td.textContent = val === undefined ? '（未找到）' : val
+            tr.appendChild(th)
+            tr.appendChild(td)
+            tbody.appendChild(tr)
+          })
+          $('httpLine').innerHTML = '<span class="method">PUT</span> ' + escapeHtml(data.upload_url)
+          $('signCard').classList.remove('hidden')
+
+          // ---- 第 3 步：用预签名 URL 直传（原生 XHR 便于展示进度） ----
+          const etag = await putWithProgress(data.upload_url, file, data.headers || {}, pct => {
+            $('progress').style.display = 'block'
+            $('progressBar').style.width = pct + '%'
+          })
+          const scheme = data.upload_url.startsWith('https') ? 'https' : 'http'
+          const host = new URL(data.upload_url).host
+          const objectURL = scheme + '://' + host + '/' + data.bucket + '/' + data.object
+
+          $('resultBody').innerHTML =
+            '<p><b>上传结果：</b><span style="color:var(--green)">成功</span></p>' +
+            '<p><b>对象地址：</b>' +
+            escapeHtml(objectURL) +
+            '</p>' +
+            '<p><b>ETag：</b><code>' +
+            escapeHtml(etag || '（服务端未返回）') +
+            '</code></p>' +
+            '<p><b>存储桶：</b>' +
+            escapeHtml(data.bucket) +
+            '</p>' +
+            '<p><b>对象名：</b>' +
+            escapeHtml(data.object) +
+            '</p>' +
+            '<p><b>文件大小：</b>' +
+            file.size +
+            ' 字节</p>'
+          $('resultCard').classList.remove('hidden')
+
+          // ---- 第 4 步：调用验证接口确认上传成功 ----
+          showResult(msg, true, '上传完成，正在验证对象是否已存入 MinIO...')
+          await renderVerify(base, data.bucket, data.object, scheme + '://' + host)
+          $('btnList').click() // 自动刷新文件列表
+          showResult(msg, true, '上传成功并已验证！签名参数、结果与验证信息已展示在下方。')
+        } catch (e) {
+          showResult(msg, false, '上传失败：' + e.message)
+        } finally {
+          btn.disabled = false
+        }
+      })
+
+      // 调用 GET /api/v1/verify 验证对象是否真的存入 MinIO，并展示结果。
+      async function renderVerify(base, bucket, object, origin) {
+        const card = $('verifyCard')
+        const tbody = $('verifyBody')
+        card.classList.remove('hidden')
+        tbody.innerHTML = '<tr><th>状态</th><td>正在验证...</td></tr>'
+        try {
+          const qs = new URLSearchParams({ bucket, object })
+          const resp = await fetch(base + '/api/v1/verify?' + qs.toString())
+          const json = await resp.json()
+          if (!json.success) {
+            $('verifyTip').className = 'result err'
+            $('verifyTip').textContent = '验证请求失败：' + json.message
+            tbody.innerHTML = ''
+            return
+          }
+          const d = json.data
+          const ok = !!d.exists
+          $('verifyTip').className = 'result ' + (ok ? 'ok' : 'err')
+          $('verifyTip').textContent = ok ? '验证通过：服务端已确认对象存在，上传成功。' : '验证未通过：服务端未找到该对象，上传可能失败。'
+
+          const rows = [
+            ['对象是否存在（exists）', ok ? 'true ✓' : 'false ✗'],
+            ['存储桶（bucket）', d.bucket || bucket],
+            ['对象名（object）', d.object || object],
+            ['ETag', d.etag || '（无）'],
+            ['大小（size）', d.size !== undefined ? d.size + ' 字节' : '（无）'],
+            ['内容类型（content_type）', d.content_type || '（无）'],
+            ['最后修改时间（last_modified）', d.last_modified || '（无）'],
+            ['对象地址（object_url）', d.object_url || origin + '/' + bucket + '/' + object]
+          ]
+          tbody.innerHTML = ''
+          rows.forEach(([k, v]) => {
+            const tr = document.createElement('tr')
+            const th = document.createElement('th')
+            const td = document.createElement('td')
+            th.textContent = k
+            td.textContent = v
+            tr.appendChild(th)
+            tr.appendChild(td)
+            tbody.appendChild(tr)
+          })
+        } catch (e) {
+          $('verifyTip').className = 'result err'
+          $('verifyTip').textContent = '验证请求异常：' + e.message
+          tbody.innerHTML = ''
+        }
+      }
+
+      // ---- 文件浏览：GET /api/v1/files ----
+      $('btnList').addEventListener('click', async () => {
+        const base = $('baseUrl').value.trim().replace(/\/$/, '')
+        const bucket = $('bucket').value.trim()
+        const prefix = $('listPrefix').value.trim()
+        const list = $('fileList')
+        list.textContent = '正在加载文件列表...'
+        try {
+          const qs = new URLSearchParams()
+          if (bucket) qs.set('bucket', bucket)
+          if (prefix) qs.set('prefix', prefix)
+          const resp = await fetch(base + '/api/v1/files?' + qs.toString())
+          const json = await resp.json()
+          if (!json.success) {
+            list.textContent = '加载失败：' + json.message
+            return
+          }
+          const files = json.data.files || []
+          if (files.length === 0) {
+            list.innerHTML = '<b>暂无文件</b>（当前前缀：' + escapeHtml(prefix || '全部') + '）'
+            return
+          }
+          let html = '<b>共 ' + files.length + ' 个文件：</b><br>'
+          files.forEach(f => {
+            html +=
+              '<div style="padding:6px 0;border-bottom:1px solid var(--border);display:flex;gap:12px;align-items:center;">' +
+              '<span style="flex:1;color:#a5d6ff;font-family:monospace;cursor:pointer;text-decoration:underline;" onclick="viewFile(\'' +
+              encodeURIComponent(f.key) +
+              '\')">' +
+              escapeHtml(f.key) +
+              '</span>' +
+              '<span>' +
+              f.size +
+              ' B</span>' +
+              '<span>' +
+              escapeHtml((f.last_modified || '').slice(0, 19)) +
+              '</span>' +
+              '</div>'
+          })
+          list.innerHTML = html
+        } catch (e) {
+          list.textContent = '加载异常：' + e.message
+        }
+      })
+
+      // 点击文件名：GET /api/v1/file 查看内容 + 生成预览/下载链接
+      window.viewFile = async function (encodedKey) {
+        const base = $('baseUrl').value.trim().replace(/\/$/, '')
+        const bucket = $('bucket').value.trim()
+        const object = decodeURIComponent(encodedKey)
+        const card = $('detailCard')
+        card.classList.remove('hidden')
+        $('detailMeta').textContent = '正在读取 ' + object + ' ...'
+        $('detailContent').textContent = ''
+        $('detailLinks').textContent = ''
+        try {
+          const qs = new URLSearchParams({ object })
+          if (bucket) qs.set('bucket', bucket)
+          const resp = await fetch(base + '/api/v1/file?' + qs.toString())
+          const json = await resp.json()
+          if (!json.success) {
+            $('detailMeta').textContent = '读取失败：' + json.message
+            return
+          }
+          const d = json.data
+          $('detailMeta').innerHTML =
+            '<p><b>对象名：</b>' +
+            escapeHtml(d.object) +
+            '</p>' +
+            '<p><b>ETag：</b><code>' +
+            escapeHtml(d.etag || '') +
+            '</code></p>' +
+            '<p><b>大小：</b>' +
+            d.size +
+            ' 字节' +
+            (d.truncated ? '（仅预览前 ' + d.preview_max_bytes + ' 字节）' : '') +
+            '</p>' +
+            '<p><b>内容类型：</b>' +
+            escapeHtml(d.content_type || '') +
+            '</p>' +
+            '<p><b>修改时间：</b>' +
+            escapeHtml(d.last_modified || '') +
+            '</p>'
+          // Base64 → 文本（对二进制文件仅显示提示）
+          let text = ''
+          try {
+            const bin = atob(d.content_base64 || '')
+            const bytes = Uint8Array.from(bin, c => c.charCodeAt(0))
+            text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+          } catch (e) {
+            text = '（二进制内容，无法以文本显示；可点击下方链接打开或下载）'
+          }
+          $('detailContent').textContent = text || '（空文件）'
+          // 生成预签名 GET 链接
+          const pr = await fetch(base + '/api/v1/presign-get', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ bucket: d.bucket, object: d.object, expires: 600 })
+          })
+          const pj = await pr.json()
+          if (pj.success) {
+            const url = pj.data.download_url
+            $('detailLinks').innerHTML = '<a href="' + escapeHtml(url) + '" target="_blank" style="color:var(--accent);">在新标签打开/下载文件</a>'
+          }
+        } catch (e) {
+          $('detailMeta').textContent = '读取异常：' + e.message
+        }
+      }
+
+      function putWithProgress(url, file, headers, onProgress) {
+        return new Promise((resolve, reject) => {
+          const xhr = new XMLHttpRequest()
+          xhr.open('PUT', url, true)
+          // 必须携带与签名时完全一致的请求头，否则服务端会返回 SignatureDoesNotMatch。
+          Object.entries(headers || {}).forEach(([k, v]) => xhr.setRequestHeader(k, v))
+          xhr.upload.onprogress = e => {
+            if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100))
+          }
+          xhr.onload = () => {
+            if (xhr.status >= 200 && xhr.status < 300) {
+              resolve(xhr.getResponseHeader('ETag'))
+            } else {
+              reject(new Error('HTTP ' + xhr.status + ': ' + xhr.responseText))
+            }
+          }
+          xhr.onerror = () => reject(new Error('网络错误'))
+          xhr.send(file)
+        })
+      }
+
+      function escapeHtml(s) {
+        return String(s).replace(
+          /[&<>"']/g,
+          c =>
+            ({
+              '&': '&amp;',
+              '<': '&lt;',
+              '>': '&gt;',
+              '"': '&quot;',
+              "'": '&#39;'
+            })[c]
+        )
+      }
+    </script>
+  </body>
+</html>
